@@ -1,0 +1,9 @@
+out/
+ar-writer.apk
+ar-writer.apk.idsig
+__pycache__/
+*.pyc
+capture/
+*.key
+*.keystore
+.DS_Store
