@@ -95,6 +95,7 @@ public class MainActivity extends Activity implements SensorEventListener, Camer
     private final TextView[][] camChips = new TextView[2][2];
     private final CompassTape[] compasses = new CompassTape[2];
     private final Horizon[] horizons = new Horizon[2];
+    private final Reticle[] reticles = new Reticle[2];
     private final ImageView[] feeds = new ImageView[2];
     private final Bitmap[] lastFrame = new Bitmap[2];
     private final Runnable refresh = new Runnable() {
@@ -167,9 +168,11 @@ public class MainActivity extends Activity implements SensorEventListener, Camer
                 FrameLayout.LayoutParams.MATCH_PARENT));
         horizons[eye] = horizon;
 
-        root.addView(new Reticle(this), new FrameLayout.LayoutParams(
+        Reticle reticle = new Reticle(this);
+        root.addView(reticle, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT));
+        reticles[eye] = reticle;
 
         LinearLayout topRow = new LinearLayout(this);
         topRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -267,16 +270,33 @@ public class MainActivity extends Activity implements SensorEventListener, Camer
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            int code = event.getKeyCode();
+            if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) {
+                if (event.getRepeatCount() == 0) {
+                    onGazeClick(code == KeyEvent.KEYCODE_VOLUME_UP);
+                }
+                return true;
+            }
+        }
         if (typeKey(event)) return true;
         return super.dispatchKeyEvent(event);
+    }
+
+    /**
+     * Gaze mouse: reticle is the pointer. Volume up = primary, volume down = secondary.
+     * Wire hit-tests here. For now this only plays the reticle click animation.
+     */
+    protected void onGazeClick(boolean primary) {
+        for (int i = 0; i < 2; i++) {
+            if (reticles[i] != null) reticles[i].pulse(primary);
+        }
     }
 
     private boolean typeKey(KeyEvent event) {
         if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
         int code = event.getKeyCode();
         if (code == KeyEvent.KEYCODE_BACK
-                || code == KeyEvent.KEYCODE_VOLUME_UP
-                || code == KeyEvent.KEYCODE_VOLUME_DOWN
                 || code == KeyEvent.KEYCODE_VOLUME_MUTE) {
             return false;
         }
@@ -643,6 +663,8 @@ public class MainActivity extends Activity implements SensorEventListener, Camer
 
     private static final class Reticle extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private long pulseAt;
+        private boolean pulsePrimary;
 
         Reticle(Context context) {
             super(context);
@@ -650,6 +672,12 @@ public class MainActivity extends Activity implements SensorEventListener, Camer
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(2f);
             setWillNotDraw(false);
+        }
+
+        void pulse(boolean primary) {
+            pulseAt = SystemClock.uptimeMillis();
+            pulsePrimary = primary;
+            invalidate();
         }
 
         @Override
@@ -660,6 +688,20 @@ public class MainActivity extends Activity implements SensorEventListener, Camer
             int cy = h / 2;
             int arm = Math.min(w, h) / 14;
             int gap = Math.min(w, h) / 28;
+            long dt = SystemClock.uptimeMillis() - pulseAt;
+            if (pulseAt > 0L && dt < 280L) {
+                float u = dt / 280f;
+                int a = (int) (230f * (1f - u));
+                paint.setColor(Color.argb(a, 255, 255, 255));
+                paint.setStrokeWidth(2.8f);
+                float rad = gap * 1.6f * (1f + 2.4f * u);
+                canvas.drawCircle(cx, cy, rad, paint);
+                if (!pulsePrimary) {
+                    canvas.drawCircle(cx, cy, rad * 0.55f, paint);
+                }
+                paint.setColor(0xCCFF2A22);
+                postInvalidateDelayed(16);
+            }
             paint.setStrokeWidth(2.2f);
             canvas.drawLine(cx - arm, cy, cx - gap, cy, paint);
             canvas.drawLine(cx + gap, cy, cx + arm, cy, paint);

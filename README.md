@@ -23,6 +23,8 @@ adb -s "$SERIAL" shell am start -n com.decentricity.arwriter/.MainActivity
 
 Pair a Bluetooth keyboard on the glasses, then type. Backspace and Enter work. The box stays selected so keys do not fall through to the rest of the HUD.
 
+Volume **up** is primary click, volume **down** is secondary. The reticle (view center) is the pointer and plays a click pulse. Hook `onGazeClick(boolean primary)` to hit-test the text box or anything else; see [Flow HUD](https://github.com/Decentricity/vive-flow-hud#gaze-mouse).
+
 Treat the Flow as an untrusted Android 9 display. Do not put secrets on it.
 
 ## Layout
